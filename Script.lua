@@ -1,4 +1,4 @@
--- [[ RP Universal - HUD Visual (Bolinha Toggle + Hitbox Visual + ESP Linha/Dist + TP + Pulo Infinito) ]]
+-- [[ RP Universal - HUD Completo (Bolinha + Hitbox Visual & Real + ESP Linha/Dist + TP + Pulo Infinito) ]]
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 local RunService = game:GetService("RunService")
@@ -9,9 +9,11 @@ local NoclipEnabled = false
 local InfiniteJumpEnabled = false
 local ESPEnabled = true
 local VisualHitboxEnabled = true
+local RealHitboxEnabled = false
 
-local VisualHitboxSize = 6
+local HitboxSize = 6
 local LastJumpTime = 0
+local OriginalRootSizes = {}
 
 -- ==================== DRAWING (ESP LINHA EMBAIXO + DISTÂNCIA) ====================
 local HasDrawing = (type(Drawing) == "table" and type(Drawing.new) == "function")
@@ -26,7 +28,7 @@ local function RemoveESP(player)
 	end
 end
 
--- ==================== HITBOX VISUAL (SÓ PARA VOCÊ, SEM ALTERAR SIZE) ====================
+-- ==================== HITBOX VISUAL (BOXHANDLEADORNMENT) ====================
 local VisualHitboxes = {}
 
 local function RemoveVisualHitbox(player)
@@ -50,13 +52,29 @@ local function EnsureVisualHitbox(player, adorneePart)
 		VisualHitboxes[player] = box
 	end
 	box.Adornee = adorneePart
-	box.Size = Vector3.new(VisualHitboxSize, VisualHitboxSize, VisualHitboxSize)
+	box.Size = Vector3.new(HitboxSize, HitboxSize, HitboxSize)
 	box.Visible = true
+end
+
+-- ==================== HITBOX REAL (ALTERA SIZE DO HUMANOIDROOTPART) ====================
+local function RestoreRealHitbox(player)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local orig = OriginalRootSizes[player]
+	if root and orig then
+		pcall(function()
+			root.Size = orig
+			root.Transparency = 1
+			root.CanCollide = false
+		end)
+	end
 end
 
 Players.PlayerRemoving:Connect(function(player)
 	RemoveESP(player)
 	RemoveVisualHitbox(player)
+	RestoreRealHitbox(player)
+	OriginalRootSizes[player] = nil
 end)
 
 -- ==================== UI PRINCIPAL (PLAYERGUI - UNIVERSAL RP) ====================
@@ -92,7 +110,7 @@ bubbleStroke.Parent = bubbleBtn
 
 local frame = Instance.new("Frame")
 frame.Name = "MainPanel"
-frame.Size = UDim2.new(0, 248, 0, 272)
+frame.Size = UDim2.new(0, 248, 0, 308)
 frame.Position = UDim2.new(0.03, 0, 0.25, 0)
 frame.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
 frame.Active = true
@@ -105,7 +123,7 @@ local header = Instance.new("TextLabel")
 header.Size = UDim2.new(1, -16, 0, 24)
 header.Position = UDim2.new(0, 8, 0, 4)
 header.BackgroundTransparency = 1
-header.Text = "RP Universal • Visual"
+header.Text = "RP Universal • Completo"
 header.TextColor3 = Color3.fromRGB(235, 242, 255)
 header.TextSize = 13
 header.Font = Enum.Font.GothamBold
@@ -359,11 +377,19 @@ makeToggle("Hitbox (Visual)", 134, true, function(v)
 		end
 	end
 end)
+makeToggle("Hitbox (Real)", 168, false, function(v)
+	RealHitboxEnabled = v
+	if not v then
+		for plr in pairs(OriginalRootSizes) do
+			RestoreRealHitbox(plr)
+		end
+	end
+end)
 
--- Controle de tamanho da Hitbox Visual
+-- Controle de tamanho da Hitbox
 local hbRow = Instance.new("Frame")
 hbRow.Size = UDim2.new(1, -16, 0, 32)
-hbRow.Position = UDim2.new(0, 8, 0, 174)
+hbRow.Position = UDim2.new(0, 8, 0, 206)
 hbRow.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
 hbRow.Parent = frame
 Instance.new("UICorner", hbRow).CornerRadius = UDim.new(0, 6)
@@ -372,7 +398,7 @@ local hbLabel = Instance.new("TextLabel")
 hbLabel.Size = UDim2.new(1, -76, 1, 0)
 hbLabel.Position = UDim2.new(0, 8, 0, 0)
 hbLabel.BackgroundTransparency = 1
-hbLabel.Text = "Box Visual: " .. VisualHitboxSize
+hbLabel.Text = "Tamanho Box: " .. HitboxSize
 hbLabel.TextColor3 = Color3.fromRGB(235, 242, 255)
 hbLabel.TextSize = 11
 hbLabel.Font = Enum.Font.GothamBold
@@ -400,18 +426,18 @@ hbPlus.Parent = hbRow
 Instance.new("UICorner", hbPlus).CornerRadius = UDim.new(0, 5)
 
 hbMinus.MouseButton1Click:Connect(function()
-	VisualHitboxSize = math.max(3, VisualHitboxSize - 1)
-	hbLabel.Text = "Box Visual: " .. VisualHitboxSize
+	HitboxSize = math.max(3, HitboxSize - 1)
+	hbLabel.Text = "Tamanho Box: " .. HitboxSize
 end)
 
 hbPlus.MouseButton1Click:Connect(function()
-	VisualHitboxSize = math.min(14, VisualHitboxSize + 1)
-	hbLabel.Text = "Box Visual: " .. VisualHitboxSize
+	HitboxSize = math.min(14, HitboxSize + 1)
+	hbLabel.Text = "Tamanho Box: " .. HitboxSize
 end)
 
 local tpOpenBtn = Instance.new("TextButton")
 tpOpenBtn.Size = UDim2.new(1, -16, 0, 34)
-tpOpenBtn.Position = UDim2.new(0, 8, 0, 222)
+tpOpenBtn.Position = UDim2.new(0, 8, 0, 256)
 tpOpenBtn.BackgroundColor3 = Color3.fromRGB(0, 135, 195)
 tpOpenBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 tpOpenBtn.TextSize = 12
@@ -437,80 +463,3 @@ UserInputService.JumpRequest:Connect(function()
 	if hum and hum.Health > 0 then
 		LastJumpTime = now
 		hum:ChangeState(Enum.HumanoidStateType.Jumping)
-	end
-end)
-
--- ==================== NOCLIP ====================
-RunService.Stepped:Connect(function()
-	if not NoclipEnabled then return end
-	local char = LocalPlayer.Character
-	if not char then return end
-	for _, part in ipairs(char:GetDescendants()) do
-		if part:IsA("BasePart") then
-			part.CanCollide = false
-		end
-	end
-end)
-
--- ==================== LOOP VISUAL (HITBOX VISUAL + ESP) ====================
-RunService.RenderStepped:Connect(function()
-	local vp = CurrentCamera.ViewportSize
-	local bottomOrigin = Vector2.new(vp.X * 0.5, vp.Y - 6)
-	local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr == LocalPlayer then continue end
-
-		local char = plr.Character
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-
-		if char and hum and hum.Health > 0 and root then
-			if VisualHitboxEnabled then
-				EnsureVisualHitbox(plr, root)
-			else
-				RemoveVisualHitbox(plr)
-			end
-
-			if HasDrawing and ESPEnabled then
-				if not ESPEntries[plr] then
-					local line = Drawing.new("Line")
-					line.Thickness = 1.4
-					line.Transparency = 0.85
-					line.Color = Color3.fromRGB(0, 210, 255)
-					line.Visible = false
-
-					local text = Drawing.new("Text")
-					text.Size = 14
-					text.Center = true
-					text.Outline = true
-					text.Color = Color3.fromRGB(255, 255, 255)
-					text.Visible = false
-
-					ESPEntries[plr] = { Line = line, Text = text }
-				end
-
-				local entry = ESPEntries[plr]
-				local pos, onScreen = CurrentCamera:WorldToViewportPoint(root.Position)
-				if onScreen and pos.Z > 0 then
-					entry.Line.From = bottomOrigin
-					entry.Line.To = Vector2.new(pos.X, pos.Y)
-					entry.Line.Visible = true
-
-					local dist = myRoot and math.floor((root.Position - myRoot.Position).Magnitude) or 0
-					entry.Text.Text = string.format("%s [%dm]", plr.DisplayName, dist)
-					entry.Text.Position = Vector2.new(pos.X, pos.Y + 18)
-					entry.Text.Visible = true
-				else
-					entry.Line.Visible = false
-					entry.Text.Visible = false
-				end
-			else
-				RemoveESP(plr)
-			end
-		else
-			RemoveVisualHitbox(plr)
-			RemoveESP(plr)
-		end
-	end
-end)

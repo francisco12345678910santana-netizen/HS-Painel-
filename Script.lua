@@ -463,3 +463,98 @@ UserInputService.JumpRequest:Connect(function()
 	if hum and hum.Health > 0 then
 		LastJumpTime = now
 		hum:ChangeState(Enum.HumanoidStateType.Jumping)
+	end
+end)
+
+-- ==================== NOCLIP ====================
+RunService.Stepped:Connect(function()
+	if not NoclipEnabled then return end
+	local char = LocalPlayer.Character
+	if not char then return end
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+		end
+	end
+end)
+
+-- ==================== LOOP PRINCIPAL ====================
+RunService.RenderStepped:Connect(function()
+	local vp = CurrentCamera.ViewportSize
+	local bottomOrigin = Vector2.new(vp.X * 0.5, vp.Y - 6)
+	local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr == LocalPlayer then continue end
+
+		local char = plr.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+
+		if char and hum and hum.Health > 0 and root then
+			-- Hitbox Visual
+			if VisualHitboxEnabled then
+				EnsureVisualHitbox(plr, root)
+			else
+				RemoveVisualHitbox(plr)
+			end
+
+			-- Hitbox Real
+			if RealHitboxEnabled then
+				if not OriginalRootSizes[plr] then
+					OriginalRootSizes[plr] = root.Size
+				end
+				pcall(function()
+					root.Size = Vector3.new(HitboxSize, HitboxSize, HitboxSize)
+					root.Transparency = 0.85
+					root.CanCollide = false
+					root.Massless = true
+				end)
+			elseif OriginalRootSizes[plr] then
+				RestoreRealHitbox(plr)
+			end
+
+			-- ESP com linha embaixo + distância
+			if HasDrawing and ESPEnabled then
+				if not ESPEntries[plr] then
+					local line = Drawing.new("Line")
+					line.Thickness = 1.4
+					line.Transparency = 0.85
+					line.Color = Color3.fromRGB(0, 210, 255)
+					line.Visible = false
+
+					local text = Drawing.new("Text")
+					text.Size = 14
+					text.Center = true
+					text.Outline = true
+					text.Color = Color3.fromRGB(255, 255, 255)
+					text.Visible = false
+
+					ESPEntries[plr] = { Line = line, Text = text }
+				end
+
+				local entry = ESPEntries[plr]
+				local pos, onScreen = CurrentCamera:WorldToViewportPoint(root.Position)
+				if onScreen and pos.Z > 0 then
+					entry.Line.From = bottomOrigin
+					entry.Line.To = Vector2.new(pos.X, pos.Y)
+					entry.Line.Visible = true
+
+					local dist = myRoot and math.floor((root.Position - myRoot.Position).Magnitude) or 0
+					entry.Text.Text = string.format("%s [%dm]", plr.DisplayName, dist)
+					entry.Text.Position = Vector2.new(pos.X, pos.Y + 18)
+					entry.Text.Visible = true
+				else
+					entry.Line.Visible = false
+					entry.Text.Visible = false
+				end
+			else
+				RemoveESP(plr)
+			end
+		else
+			RemoveVisualHitbox(plr)
+			RemoveESP(plr)
+			RestoreRealHitbox(plr)
+		end
+	end
+end)

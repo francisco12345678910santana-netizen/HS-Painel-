@@ -1,4 +1,4 @@
--- [[ RP Universal - HUD Compatível (Hitbox Real Sem Travar + Bolinha + ESP + TP + Pulo Infinito) ]]
+-- [[ RP Universal - HUD Compatível (Sem Aimbot • Hitbox Real + Bolinha + ESP + TP + Pulo Infinito) ]]
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 local RunService = game:GetService("RunService")
@@ -207,7 +207,7 @@ local function MakeDraggable(target, handle)
 	end)
 
 	handle.InputChanged:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType.Touch then
 			dragInput = input
 		end
 	end)

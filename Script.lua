@@ -1,302 +1,516 @@
--- [[ 🎃🔪 Rabbit Menu - Duelos Master Edition ]]
-local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
-
+-- [[ RP Universal - HUD Visual (Bolinha Toggle + Hitbox Visual + ESP Linha/Dist + TP + Pulo Infinito) ]]
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local CurrentCamera = workspace.CurrentCamera
-local Stepped = RunService.Stepped
 
--- Variáveis de Controlo
 local NoclipEnabled = false
-local WalkSpeedValue = 16
+local InfiniteJumpEnabled = false
+local ESPEnabled = true
+local VisualHitboxEnabled = true
 
-local ESPBoxEnabled = true
-local AimbotEnabled = false
-local FovVisible = true
-local FovSize = 300
-local Smoothness = 4
+local VisualHitboxSize = 6
+local LastJumpTime = 0
 
-local HitboxEnabled = false
-local HitboxSize = 4
+-- ==================== DRAWING (ESP LINHA EMBAIXO + DISTÂNCIA) ====================
+local HasDrawing = (type(Drawing) == "table" and type(Drawing.new) == "function")
+local ESPEntries = {}
 
--- Círculo visual de FOV
-local FOVDrawing = Drawing.new("Circle")
-FOVDrawing.Visible = true
-FOVDrawing.Transparency = 0.7
-FOVDrawing.Color = Color3.fromRGB(255, 0, 221)
-FOVDrawing.Thickness = 1.5
-FOVDrawing.NumSides = 60
-FOVDrawing.Filled = false
-
-local ESPBoxes = {}
-
--- Janela Principal com Salvamento de Configurações e Key "Dono01"
-local Window = Rayfield:CreateWindow({
-   Name = "🐰 Rabbit Menu - Duelos Edition 🔪🎃",
-   LoadingTitle = "A carregar painel...",
-   LoadingSubtitle = "por Chiquinook9",
-   ConfigurationSaving = {
-      Enabled = true,
-      FolderName = "RabbitMenuDuelos",
-      FileName = "DuelosSettings"
-   },
-   Discord = { Enabled = false, Invite = "noinvite", RememberJoins = true },
-   KeySystem = true,
-   KeySettings = {
-      Title = "Painel Protegido 🐰",
-      Subtitle = "Insira a sua chave de acesso",
-      Note = "Insira a chave autorizada para continuar.",
-      FileName = "RabbitKeyDono01Duelos",
-      SaveKey = true,
-      Key = {"Dono01"}
-   }
-})
-
--- ==================== ABAS DO PAINEL ====================
-local MovementTab = Window:CreateTab("⚡ Mouvement", 4483362458)
-local ESPTab = Window:CreateTab("👁️ ESP", 4483362458)
-local CombatTab = Window:CreateTab("🎯 Combate & Hitbox", 4483362458)
-local ConfigTab = Window:CreateTab("⚙️ Configurações", 4483362458)
-
--- ==================== ABA 1: MOUVEMENT ====================
-MovementTab:CreateToggle({
-   Name = "Noclip (Atravessar paredes)",
-   CurrentValue = false,
-   Flag = "ToggleNoclip",
-   Callback = function(Value) NoclipEnabled = Value end,
-})
-
-MovementTab:CreateSlider({
-   Name = "Velocidade (WalkSpeed)",
-   Range = {16, 300},
-   Increment = 5,
-   Suffix = " studs",
-   CurrentValue = 16,
-   Flag = "SliderSpeed",
-   Callback = function(Value) 
-      WalkSpeedValue = Value
-      if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
-         LocalPlayer.Character.Humanoid.WalkSpeed = Value
-      end
-   end,
-})
-
--- ==================== ABA 2: ESP ====================
-ESPTab:CreateToggle({
-   Name = "ESP Box (Caixas)",
-   CurrentValue = true,
-   Flag = "ToggleESPBox",
-   Callback = function(Value) 
-      ESPBoxEnabled = Value 
-      if not Value then
-         for _, box in pairs(ESPBoxes) do if box then box.Visible = false end end
-      end
-   end,
-})
-
--- ==================== ABA 3: COMBATE & HITBOX ====================
-CombatTab:CreateToggle({
-   Name = "Aimbot",
-   CurrentValue = false,
-   Flag = "ToggleAimbot",
-   Callback = function(Value) AimbotEnabled = Value end,
-})
-
-CombatTab:CreateToggle({
-   Name = "Cercle FOV visible",
-   CurrentValue = true,
-   Flag = "ToggleFovVisible",
-   Callback = function(Value) 
-      FovVisible = Value
-      FOVDrawing.Visible = Value
-   end,
-})
-
-CombatTab:CreateSlider({
-   Name = "FOV",
-   Range = {50, 600},
-   Increment = 10,
-   Suffix = " px",
-   CurrentValue = 300,
-   Flag = "SliderFOV",
-   Callback = function(Value) FovSize = Value end,
-})
-
-CombatTab:CreateSlider({
-   Name = "Fluidité (Suavização)",
-   Range = {1, 20},
-   Increment = 1,
-   Suffix = "",
-   CurrentValue = 4,
-   Flag = "SliderSmooth",
-   Callback = function(Value) Smoothness = Value end,
-})
-
-CombatTab:CreateSection("🔧 Hitbox Extender")
-
-CombatTab:CreateToggle({
-   Name = "Ativar Hitbox Expandida",
-   CurrentValue = false,
-   Flag = "ToggleHitbox",
-   Callback = function(Value) HitboxEnabled = Value end,
-})
-
-CombatTab:CreateSlider({
-   Name = "Tamanho da Hitbox",
-   Range = {2, 12},
-   Increment = 1,
-   Suffix = " size",
-   CurrentValue = 4,
-   Flag = "SliderHitboxSize",
-   Callback = function(Value) HitboxSize = Value end,
-})
-
--- ==================== ABA 4: CONFIGURAÇÕES ====================
-ConfigTab:CreateLabel("🐰 Rabbit Menu - Salvamento de Configurações")
-ConfigTab:CreateLabel("Criador: Chiquinook9")
-ConfigTab:CreateButton({
-   Name = "Guardar Configurações Agora",
-   Callback = function()
-      Rayfield:SaveConfiguration()
-      Rayfield:Notify({ Title = "Sucesso", Content = "As tuas preferências foram guardadas!", Duration = 3 })
-   end,
-})
-
-ConfigTab:CreateButton({
-   Name = "Recarregar Painel",
-   Callback = function()
-      Rayfield:Destroy()
-      loadstring(game:HttpGet("https://raw.githubusercontent.com/francisco12345678910santana-netizen/HS-Painel-/main/Script.lua"))()
-   end,
-})
-
--- Função para encontrar o alvo mais próximo no FOV
-local function GetClosestPlayerInFOV()
-   local closestTarget = nil
-   local shortestDistance = FovSize
-   local screenCenter = Vector2.new(CurrentCamera.ViewportSize.X / 2, CurrentCamera.ViewportSize.Y / 2)
-
-   for _, player in ipairs(Players:GetPlayers()) do
-      if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health > 0 then
-         -- Em jogos de duelo/arena, qualquer outro jogador é um alvo válido
-         local character = player.Character
-         local targetPart = character:FindFirstChild("Head") or character:FindFirstChild("UpperTorso")
-         
-         if targetPart then
-            local screenPoint, onScreen = CurrentCamera:WorldToViewportPoint(targetPart.Position)
-            if onScreen then
-               local distance = (Vector2.new(screenPoint.X, screenPoint.Y) - screenCenter).Magnitude
-               if distance < shortestDistance then
-                  shortestDistance = distance
-                  closestTarget = targetPart
-               end
-            end
-         end
-      end
-   end
-   return closestTarget
+local function RemoveESP(player)
+	local entry = ESPEntries[player]
+	if entry then
+		if entry.Line then pcall(function() entry.Line:Remove() end) end
+		if entry.Text then pcall(function() entry.Text:Remove() end) end
+		ESPEntries[player] = nil
+	end
 end
 
--- Noclip
-Stepped:Connect(function()
-   if LocalPlayer.Character and NoclipEnabled then
-      local rootPart = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-      for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
-         if part:IsA("BasePart") then
-            part.CanCollide = false
-         end
-      end
-      if rootPart and rootPart.Position.Y < -50 then
-         rootPart.CFrame = rootPart.CFrame + Vector3.new(0, 10, 0)
-      end
-   end
+-- ==================== HITBOX VISUAL (SÓ PARA VOCÊ, SEM ALTERAR SIZE) ====================
+local VisualHitboxes = {}
+
+local function RemoveVisualHitbox(player)
+	local box = VisualHitboxes[player]
+	if box then
+		pcall(function() box:Destroy() end)
+		VisualHitboxes[player] = nil
+	end
+end
+
+local function EnsureVisualHitbox(player, adorneePart)
+	local box = VisualHitboxes[player]
+	if not box or not box.Parent then
+		box = Instance.new("BoxHandleAdornment")
+		box.Name = "RP_VisualHitbox"
+		box.Color3 = Color3.fromRGB(0, 210, 255)
+		box.Transparency = 0.72
+		box.ZIndex = 2
+		box.AlwaysOnTop = false
+		box.Parent = CurrentCamera
+		VisualHitboxes[player] = box
+	end
+	box.Adornee = adorneePart
+	box.Size = Vector3.new(VisualHitboxSize, VisualHitboxSize, VisualHitboxSize)
+	box.Visible = true
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	RemoveESP(player)
+	RemoveVisualHitbox(player)
 end)
 
--- Loop Principal
+-- ==================== UI PRINCIPAL (PLAYERGUI - UNIVERSAL RP) ====================
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local oldGui = PlayerGui:FindFirstChild("RP_Universal_HUD")
+if oldGui then oldGui:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "RP_Universal_HUD"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = PlayerGui
+
+-- Bolinha flutuante para abrir/fechar o menu (arrastável no PC e Mobile)
+local bubbleBtn = Instance.new("TextButton")
+bubbleBtn.Name = "MenuBubble"
+bubbleBtn.Size = UDim2.new(0, 52, 0, 52)
+bubbleBtn.Position = UDim2.new(0.03, 0, 0.14, 0)
+bubbleBtn.BackgroundColor3 = Color3.fromRGB(0, 145, 210)
+bubbleBtn.Text = "RP"
+bubbleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+bubbleBtn.TextSize = 15
+bubbleBtn.Font = Enum.Font.GothamBlack
+bubbleBtn.Active = true
+bubbleBtn.ZIndex = 20
+bubbleBtn.Parent = gui
+Instance.new("UICorner", bubbleBtn).CornerRadius = UDim.new(1, 0)
+
+local bubbleStroke = Instance.new("UIStroke")
+bubbleStroke.Color = Color3.fromRGB(220, 248, 255)
+bubbleStroke.Thickness = 1.6
+bubbleStroke.Parent = bubbleBtn
+
+local frame = Instance.new("Frame")
+frame.Name = "MainPanel"
+frame.Size = UDim2.new(0, 248, 0, 272)
+frame.Position = UDim2.new(0.03, 0, 0.25, 0)
+frame.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
+frame.Active = true
+frame.Draggable = true
+frame.Visible = true
+frame.Parent = gui
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 8)
+
+local header = Instance.new("TextLabel")
+header.Size = UDim2.new(1, -16, 0, 24)
+header.Position = UDim2.new(0, 8, 0, 4)
+header.BackgroundTransparency = 1
+header.Text = "RP Universal • Visual"
+header.TextColor3 = Color3.fromRGB(235, 242, 255)
+header.TextSize = 13
+header.Font = Enum.Font.GothamBold
+header.TextXAlignment = Enum.TextXAlignment.Left
+header.Parent = frame
+
+-- Arrastar a bolinha sem confundir com clique de abrir/fechar
+do
+	local dragging = false
+	local moved = false
+	local dragInput, dragStart, startPos
+
+	bubbleBtn.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			moved = false
+			dragStart = input.Position
+			startPos = bubbleBtn.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	bubbleBtn.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and input == dragInput then
+			local delta = input.Position - dragStart
+			if delta.Magnitude > 6 then
+				moved = true
+			end
+			bubbleBtn.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+
+	bubbleBtn.MouseButton1Click:Connect(function()
+		if moved then
+			moved = false
+			return
+		end
+		frame.Visible = not frame.Visible
+		bubbleBtn.BackgroundColor3 = frame.Visible and Color3.fromRGB(0, 145, 210) or Color3.fromRGB(44, 52, 68)
+	end)
+end
+
+local function makeToggle(label, yPos, initial, onChange)
+	local state = initial
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -16, 0, 30)
+	btn.Position = UDim2.new(0, 8, 0, yPos)
+	btn.BackgroundColor3 = state and Color3.fromRGB(0, 120, 175) or Color3.fromRGB(38, 42, 54)
+	btn.TextColor3 = Color3.fromRGB(240, 244, 250)
+	btn.TextSize = 12
+	btn.Font = Enum.Font.GothamBold
+	btn.Text = label .. (state and ": ON" or ": OFF")
+	btn.Parent = frame
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+	btn.MouseButton1Click:Connect(function()
+		state = not state
+		btn.Text = label .. (state and ": ON" or ": OFF")
+		btn.BackgroundColor3 = state and Color3.fromRGB(0, 120, 175) or Color3.fromRGB(38, 42, 54)
+		onChange(state)
+	end)
+end
+
+-- ==================== MENU DE TELEPORTE (CENTRO DA TELA) ====================
+local tpModal = Instance.new("Frame")
+tpModal.Name = "TeleportModal"
+tpModal.Size = UDim2.new(0, 310, 0, 270)
+tpModal.Position = UDim2.new(0.5, -155, 0.5, -135)
+tpModal.BackgroundColor3 = Color3.fromRGB(17, 20, 27)
+tpModal.Visible = false
+tpModal.Active = true
+tpModal.Draggable = true
+tpModal.ZIndex = 10
+tpModal.Parent = gui
+Instance.new("UICorner", tpModal).CornerRadius = UDim.new(0, 10)
+
+local tpStroke = Instance.new("UIStroke")
+tpStroke.Color = Color3.fromRGB(0, 195, 255)
+tpStroke.Thickness = 1.4
+tpStroke.Parent = tpModal
+
+local tpTitle = Instance.new("TextLabel")
+tpTitle.Size = UDim2.new(1, -76, 0, 34)
+tpTitle.Position = UDim2.new(0, 12, 0, 2)
+tpTitle.BackgroundTransparency = 1
+tpTitle.Text = "Teleportar para Jogador"
+tpTitle.TextColor3 = Color3.fromRGB(240, 246, 255)
+tpTitle.TextSize = 14
+tpTitle.Font = Enum.Font.GothamBold
+tpTitle.TextXAlignment = Enum.TextXAlignment.Left
+tpTitle.ZIndex = 11
+tpTitle.Parent = tpModal
+
+local tpRefreshBtn = Instance.new("TextButton")
+tpRefreshBtn.Size = UDim2.new(0, 30, 0, 26)
+tpRefreshBtn.Position = UDim2.new(1, -68, 0, 6)
+tpRefreshBtn.BackgroundColor3 = Color3.fromRGB(40, 48, 64)
+tpRefreshBtn.Text = "↻"
+tpRefreshBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+tpRefreshBtn.TextSize = 14
+tpRefreshBtn.Font = Enum.Font.GothamBold
+tpRefreshBtn.ZIndex = 11
+tpRefreshBtn.Parent = tpModal
+Instance.new("UICorner", tpRefreshBtn).CornerRadius = UDim.new(0, 6)
+
+local tpCloseBtn = Instance.new("TextButton")
+tpCloseBtn.Size = UDim2.new(0, 30, 0, 26)
+tpCloseBtn.Position = UDim2.new(1, -34, 0, 6)
+tpCloseBtn.BackgroundColor3 = Color3.fromRGB(145, 42, 58)
+tpCloseBtn.Text = "×"
+tpCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+tpCloseBtn.TextSize = 16
+tpCloseBtn.Font = Enum.Font.GothamBold
+tpCloseBtn.ZIndex = 11
+tpCloseBtn.Parent = tpModal
+Instance.new("UICorner", tpCloseBtn).CornerRadius = UDim.new(0, 6)
+
+local tpList = Instance.new("ScrollingFrame")
+tpList.Size = UDim2.new(1, -16, 1, -48)
+tpList.Position = UDim2.new(0, 8, 0, 40)
+tpList.BackgroundTransparency = 1
+tpList.ScrollBarThickness = 4
+tpList.CanvasSize = UDim2.new(0, 0, 0, 0)
+tpList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+tpList.ZIndex = 11
+tpList.Parent = tpModal
+
+local tpLayout = Instance.new("UIListLayout")
+tpLayout.Padding = UDim.new(0, 6)
+tpLayout.Parent = tpList
+
+local function TeleportToPlayer(targetPlayer)
+	local myChar = LocalPlayer.Character
+	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	local targetChar = targetPlayer and targetPlayer.Character
+	local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+	if myRoot and targetRoot then
+		pcall(function()
+			myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 3.5)
+		end)
+		tpModal.Visible = false
+	end
+end
+
+local function RefreshTeleportList()
+	for _, child in ipairs(tpList:GetChildren()) do
+		if child:IsA("Frame") or child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+
+	local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	local count = 0
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			count += 1
+			local targetRoot = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+			local distText = "?"
+			if myRoot and targetRoot then
+				distText = string.format("%d studs", math.floor((targetRoot.Position - myRoot.Position).Magnitude))
+			end
+
+			local row = Instance.new("Frame")
+			row.Size = UDim2.new(1, -4, 0, 38)
+			row.BackgroundColor3 = Color3.fromRGB(29, 34, 46)
+			row.ZIndex = 12
+			row.Parent = tpList
+			Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+
+			local nameLbl = Instance.new("TextLabel")
+			nameLbl.Size = UDim2.new(1, -82, 1, 0)
+			nameLbl.Position = UDim2.new(0, 10, 0, 0)
+			nameLbl.BackgroundTransparency = 1
+			nameLbl.Text = string.format("%s  •  %s", plr.DisplayName, distText)
+			nameLbl.TextColor3 = Color3.fromRGB(238, 244, 255)
+			nameLbl.TextSize = 11
+			nameLbl.Font = Enum.Font.GothamSemibold
+			nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+			nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+			nameLbl.ZIndex = 13
+			nameLbl.Parent = row
+
+			local goBtn = Instance.new("TextButton")
+			goBtn.Size = UDim2.new(0, 64, 0, 26)
+			goBtn.Position = UDim2.new(1, -72, 0.5, -13)
+			goBtn.BackgroundColor3 = Color3.fromRGB(0, 135, 195)
+			goBtn.Text = "Ir"
+			goBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+			goBtn.TextSize = 12
+			goBtn.Font = Enum.Font.GothamBold
+			goBtn.ZIndex = 13
+			goBtn.Parent = row
+			Instance.new("UICorner", goBtn).CornerRadius = UDim.new(0, 6)
+
+			goBtn.MouseButton1Click:Connect(function()
+				TeleportToPlayer(plr)
+			end)
+		end
+	end
+
+	if count == 0 then
+		local empty = Instance.new("TextLabel")
+		empty.Size = UDim2.new(1, 0, 0, 40)
+		empty.BackgroundTransparency = 1
+		empty.Text = "Nenhum outro jogador na sala."
+		empty.TextColor3 = Color3.fromRGB(165, 178, 200)
+		empty.TextSize = 12
+		empty.Font = Enum.Font.Gotham
+		empty.ZIndex = 12
+		empty.Parent = tpList
+	end
+end
+
+tpRefreshBtn.MouseButton1Click:Connect(RefreshTeleportList)
+tpCloseBtn.MouseButton1Click:Connect(function()
+	tpModal.Visible = false
+end)
+
+-- Botões do painel principal
+makeToggle("Noclip", 32, false, function(v) NoclipEnabled = v end)
+makeToggle("Pulo Infinito", 66, false, function(v) InfiniteJumpEnabled = v end)
+makeToggle("ESP Linha/Dist", 100, true, function(v)
+	ESPEnabled = v
+	if not v then
+		for plr in pairs(ESPEntries) do
+			RemoveESP(plr)
+		end
+	end
+end)
+makeToggle("Hitbox (Visual)", 134, true, function(v)
+	VisualHitboxEnabled = v
+	if not v then
+		for plr in pairs(VisualHitboxes) do
+			RemoveVisualHitbox(plr)
+		end
+	end
+end)
+
+-- Controle de tamanho da Hitbox Visual
+local hbRow = Instance.new("Frame")
+hbRow.Size = UDim2.new(1, -16, 0, 32)
+hbRow.Position = UDim2.new(0, 8, 0, 174)
+hbRow.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
+hbRow.Parent = frame
+Instance.new("UICorner", hbRow).CornerRadius = UDim.new(0, 6)
+
+local hbLabel = Instance.new("TextLabel")
+hbLabel.Size = UDim2.new(1, -76, 1, 0)
+hbLabel.Position = UDim2.new(0, 8, 0, 0)
+hbLabel.BackgroundTransparency = 1
+hbLabel.Text = "Box Visual: " .. VisualHitboxSize
+hbLabel.TextColor3 = Color3.fromRGB(235, 242, 255)
+hbLabel.TextSize = 11
+hbLabel.Font = Enum.Font.GothamBold
+hbLabel.TextXAlignment = Enum.TextXAlignment.Left
+hbLabel.Parent = hbRow
+
+local hbMinus = Instance.new("TextButton")
+hbMinus.Size = UDim2.new(0, 30, 0, 24)
+hbMinus.Position = UDim2.new(1, -68, 0.5, -12)
+hbMinus.BackgroundColor3 = Color3.fromRGB(48, 54, 68)
+hbMinus.Text = "-"
+hbMinus.TextColor3 = Color3.fromRGB(255, 255, 255)
+hbMinus.Font = Enum.Font.GothamBold
+hbMinus.Parent = hbRow
+Instance.new("UICorner", hbMinus).CornerRadius = UDim.new(0, 5)
+
+local hbPlus = Instance.new("TextButton")
+hbPlus.Size = UDim2.new(0, 30, 0, 24)
+hbPlus.Position = UDim2.new(1, -34, 0.5, -12)
+hbPlus.BackgroundColor3 = Color3.fromRGB(0, 135, 195)
+hbPlus.Text = "+"
+hbPlus.TextColor3 = Color3.fromRGB(255, 255, 255)
+hbPlus.Font = Enum.Font.GothamBold
+hbPlus.Parent = hbRow
+Instance.new("UICorner", hbPlus).CornerRadius = UDim.new(0, 5)
+
+hbMinus.MouseButton1Click:Connect(function()
+	VisualHitboxSize = math.max(3, VisualHitboxSize - 1)
+	hbLabel.Text = "Box Visual: " .. VisualHitboxSize
+end)
+
+hbPlus.MouseButton1Click:Connect(function()
+	VisualHitboxSize = math.min(14, VisualHitboxSize + 1)
+	hbLabel.Text = "Box Visual: " .. VisualHitboxSize
+end)
+
+local tpOpenBtn = Instance.new("TextButton")
+tpOpenBtn.Size = UDim2.new(1, -16, 0, 34)
+tpOpenBtn.Position = UDim2.new(0, 8, 0, 222)
+tpOpenBtn.BackgroundColor3 = Color3.fromRGB(0, 135, 195)
+tpOpenBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+tpOpenBtn.TextSize = 12
+tpOpenBtn.Font = Enum.Font.GothamBold
+tpOpenBtn.Text = "Teleportar (Menu)"
+tpOpenBtn.Parent = frame
+Instance.new("UICorner", tpOpenBtn).CornerRadius = UDim.new(0, 6)
+
+tpOpenBtn.MouseButton1Click:Connect(function()
+	tpModal.Visible = not tpModal.Visible
+	if tpModal.Visible then
+		RefreshTeleportList()
+	end
+end)
+
+-- ==================== PULO INFINITO ====================
+UserInputService.JumpRequest:Connect(function()
+	if not InfiniteJumpEnabled then return end
+	local now = os.clock()
+	if now - LastJumpTime < 0.12 then return end
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health > 0 then
+		LastJumpTime = now
+		hum:ChangeState(Enum.HumanoidStateType.Jumping)
+	end
+end)
+
+-- ==================== NOCLIP ====================
+RunService.Stepped:Connect(function()
+	if not NoclipEnabled then return end
+	local char = LocalPlayer.Character
+	if not char then return end
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+		end
+	end
+end)
+
+-- ==================== LOOP VISUAL (HITBOX VISUAL + ESP) ====================
 RunService.RenderStepped:Connect(function()
-   if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
-      if LocalPlayer.Character.Humanoid.WalkSpeed ~= WalkSpeedValue then
-         LocalPlayer.Character.Humanoid.WalkSpeed = WalkSpeedValue
-      end
-   end
+	local vp = CurrentCamera.ViewportSize
+	local bottomOrigin = Vector2.new(vp.X * 0.5, vp.Y - 6)
+	local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 
-   -- 1. Hitbox Extender Funcional
-   for _, player in ipairs(Players:GetPlayers()) do
-      if player ~= LocalPlayer and player.Character then
-         local targetHitbox = player.Character:FindFirstChild("UpperTorso") or player.Character:FindFirstChild("HumanoidRootPart")
-         if targetHitbox then
-            if HitboxEnabled then
-               targetHitbox.Size = Vector3.new(HitboxSize, HitboxSize, HitboxSize)
-               targetHitbox.Transparency = 0.7
-               targetHitbox.CanCollide = false
-            else
-               targetHitbox.Size = Vector3.new(2, 1, 1)
-               targetHitbox.Transparency = 1
-            end
-         end
-      end
-   end
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr == LocalPlayer then continue end
 
-   -- 2. FOV Visual
-   local screenCenter = Vector2.new(CurrentCamera.ViewportSize.X / 2, CurrentCamera.ViewportSize.Y / 2)
-   FOVDrawing.Position = screenCenter
-   FOVDrawing.Radius = FovSize
-   FOVDrawing.Visible = FovVisible and AimbotEnabled
+		local char = plr.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
 
-   -- 3. Aimbot
-   if AimbotEnabled then
-      local target = GetClosestPlayerInFOV()
-      if target then
-         local camPos = CurrentCamera.CFrame.Position
-         local targetPos = target.Position
-         local lookAtCFrame = CFrame.new(camPos, targetPos)
-         
-         if Smoothness <= 1 then
-             CurrentCamera.CFrame = lookAtCFrame
-         else
-             CurrentCamera.CFrame = CurrentCamera.CFrame:Lerp(lookAtCFrame, 1 / Smoothness)
-         end
-      end
-   end
+		if char and hum and hum.Health > 0 and root then
+			if VisualHitboxEnabled then
+				EnsureVisualHitbox(plr, root)
+			else
+				RemoveVisualHitbox(plr)
+			end
 
-   -- 4. ESP Box
-   if ESPBoxEnabled then
-      for _, player in ipairs(Players:GetPlayers()) do
-         if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player.Character:FindFirstChild("Humanoid") and player.Character.Humanoid.Health > 0 then
-            local char = player.Character
-            local rootPart = char.HumanoidRootPart
-            
-            if not ESPBoxes[player] then
-               local box = Drawing.new("Square")
-               box.Visible = false
-               box.Color = Color3.fromRGB(255, 100, 100)
-               box.Thickness = 1.5
-               box.Filled = false
-               ESPBoxes[player] = box
-            end
-            
-            local box = ESPBoxes[player]
-            local vector, onScreen = CurrentCamera:WorldToViewportPoint(rootPart.Position)
-            
-            if onScreen then
-               box.Size = Vector2.new(2000 / vector.Z, 3000 / vector.Z)
-               box.Position = Vector2.new(vector.X - box.Size.X / 2, vector.Y - box.Size.Y / 2)
-               box.Visible = true
-            else
-               box.Visible = false
-            end
-         else
-            if ESPBoxes[player] then ESPBoxes[player].Visible = false end
-         end
-      end
-   end
+			if HasDrawing and ESPEnabled then
+				if not ESPEntries[plr] then
+					local line = Drawing.new("Line")
+					line.Thickness = 1.4
+					line.Transparency = 0.85
+					line.Color = Color3.fromRGB(0, 210, 255)
+					line.Visible = false
+
+					local text = Drawing.new("Text")
+					text.Size = 14
+					text.Center = true
+					text.Outline = true
+					text.Color = Color3.fromRGB(255, 255, 255)
+					text.Visible = false
+
+					ESPEntries[plr] = { Line = line, Text = text }
+				end
+
+				local entry = ESPEntries[plr]
+				local pos, onScreen = CurrentCamera:WorldToViewportPoint(root.Position)
+				if onScreen and pos.Z > 0 then
+					entry.Line.From = bottomOrigin
+					entry.Line.To = Vector2.new(pos.X, pos.Y)
+					entry.Line.Visible = true
+
+					local dist = myRoot and math.floor((root.Position - myRoot.Position).Magnitude) or 0
+					entry.Text.Text = string.format("%s [%dm]", plr.DisplayName, dist)
+					entry.Text.Position = Vector2.new(pos.X, pos.Y + 18)
+					entry.Text.Visible = true
+				else
+					entry.Line.Visible = false
+					entry.Text.Visible = false
+				end
+			else
+				RemoveESP(plr)
+			end
+		else
+			RemoveVisualHitbox(plr)
+			RemoveESP(plr)
+		end
+	end
 end)
-
-Rayfield:Notify({
-   Title = "Rabbit Menu Ativo! 🐰🔥",
-   Content = "Hitbox e painel configurados com sucesso.",
-   Duration = 5,
-   Image = 4483362458,
-})
